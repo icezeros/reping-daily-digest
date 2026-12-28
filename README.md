@@ -4,3 +4,4 @@
 
 - 最新分析：https://icezeros.github.io/reping-daily-digest/
 - 历史归档：`archive/YYYY-MM-DD.html`
+- 月度报告：`payloads/monthly-YYYY-MM.bin`（访问方式：`?d=monthly-YYYY-MM&k=<key>`）
