@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reping 变化日报</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b1020;color:#e8eefc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  #status{display:flex;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;font-size:16px;line-height:1.7;color:#b9c6e6}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#4f8cff;margin-right:10px;animation:pulse 1.2s infinite ease-in-out}
+  @keyframes pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+</style></head>
+<body><div id="status"><span><span class="dot"></span>正在解密加载日报…</span></div>
+<script>
+(async function () {
+  const status = document.getElementById("status");
+  try {
+    const params = new URLSearchParams(location.search);
+    let keyStr = params.get("k") || "";
+    if (!keyStr && location.hash) {
+      const hp = new URLSearchParams(location.hash.replace(/^#/, ""));
+      keyStr = hp.get("k") || "";
+    }
+    if (!keyStr) throw new Error("缺少访问密钥，请使用微信中收到的完整链接打开");
+    const b64 = keyStr.replace(/-/g, "+").replace(/_/g, "/");
+    const raw = Uint8Array.from(atob(b64 + "=".repeat((4 - b64.length % 4) % 4)), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["decrypt"]);
+    const d = params.get("d");
+    const url = d ? "payloads/" + encodeURIComponent(d) + ".bin" : "payloads/latest.bin";
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("该日期的日报不存在或尚未发布");
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf.length < 13) throw new Error("加密数据损坏");
+    const iv = buf.slice(0, 12);
+    const data = buf.slice(12);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+    const html = new TextDecoder("utf-8").decode(plain);
+    document.open();
+    document.write(html);
+    document.close();
+  } catch (e) {
+    status.innerHTML = "<span>无法打开日报：" + (e && e.message ? String(e.message).replace(/[<>&]/g, "") : "未知错误") + "</span>";
+  }
+})();
+</script></body></html>
